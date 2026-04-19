@@ -61,40 +61,127 @@ const keys={left:false,right:false,forward:false,reverse:false,brake:false};
 const virtualInput={left:false,right:false,forward:false,reverse:false};
 
 // ═══════════════════════════════════════════
+//  MOBILE INSTRUCTIONS MODAL (one-time)
+// ═══════════════════════════════════════════
+let mobileInstructionsDismissed = false;
+const mobileInstructionsEl = document.getElementById("mobileInstructions");
+const dismissBtn = document.getElementById("dismissInstructions");
+
+function checkShowMobileInstructions() {
+  if (mobileInstructionsDismissed || !isTouchDevice) return;
+  if (window.innerWidth <= 720 || window.innerHeight <= 500) {
+    // Only show in landscape
+    if (window.innerWidth > window.innerHeight) {
+      mobileInstructionsEl.classList.add("visible");
+    }
+  }
+}
+
+if (dismissBtn) {
+  dismissBtn.addEventListener("click", () => {
+    mobileInstructionsDismissed = true;
+    mobileInstructionsEl.classList.remove("visible");
+  });
+}
+
+// Check on orientation change
+window.addEventListener("resize", () => {
+  if (!mobileInstructionsDismissed && isTouchDevice) {
+    // If going to landscape for the first time
+    if (window.innerWidth > window.innerHeight && (window.innerWidth <= 720 || window.innerHeight <= 500)) {
+      if (!mobileInstructionsDismissed) {
+        mobileInstructionsEl.classList.add("visible");
+      }
+    } else {
+      mobileInstructionsEl.classList.remove("visible");
+    }
+  }
+});
+
+// Show on load if applicable
+setTimeout(checkShowMobileInstructions, 300);
+
+// ═══════════════════════════════════════════
 //  FIXED JOYSTICK + CANVAS BUTTON OVERLAY
+//  Console-controller style
 // ═══════════════════════════════════════════
 
 const touchState = {
-  joyId: null,          // touch identifier for joystick
-  joyThumbX: 0,         // offset from center -1..1
+  joyId: null,
+  joyThumbX: 0,
   joyThumbY: 0,
-  activeBtn: null,      // currently pressed button id
+  // Floating joystick: origin snaps to where you touch down
+  joyOriginX: 0,
+  joyOriginY: 0,
+  joyVisible: false,   // true while thumb is down
+  activeBtn: null,
+  activeBtnTouchId: null,
 };
 
 function getTouchLayout() {
   const dpr = Math.max(1, window.devicePixelRatio || 1);
   const w = canvas.width / dpr, h = canvas.height / dpr;
-  const joyR = Math.min(52, Math.max(36, w * 0.09));
-  const pad = joyR + 16;
+
+  // Detect if we're in fullscreen mobile mode
+  const isMobileLandscape = (window.innerWidth <= 720 || window.innerHeight <= 500) && window.innerWidth > window.innerHeight;
+
+  // Larger joystick for mobile landscape
+  const joyR = isMobileLandscape
+    ? Math.min(68, Math.max(48, h * 0.24))
+    : Math.min(52, Math.max(36, w * 0.09));
+
+  const padX = joyR + (isMobileLandscape ? 28 : 16);
+  const padY = joyR + (isMobileLandscape ? 24 : 16);
+
   return {
     w, h,
-    joyCX: pad, joyCY: h - pad, joyR,
-    joyThumbR: joyR * 0.42,
-    // Action buttons on right side
+    joyCX: padX,
+    joyCY: h - padY,
+    joyR,
+    joyThumbR: joyR * 0.44,
+    isMobileLandscape,
+    // Action buttons — right-side vertical stack
     buttons: (() => {
-      const bw = Math.min(64, Math.max(48, w * 0.12));
-      const bh = Math.min(38, Math.max(28, bw * 0.6));
-      const gap = 6;
-      const bx = w - bw - 10;
-      const startY = h * 0.22;
-      return [
-        { id:"gps",       label:"GPS",   x:bx, y:startY,                  w:bw, h:bh, color:"#7af0bf" },
-        { id:"toll",      label:"TOLL",  x:bx, y:startY+(bh+gap),        w:bw, h:bh, color:"#ffd36e" },
-        { id:"surrender", label:"SURR",  x:bx, y:startY+(bh+gap)*2,     w:bw, h:bh, color:"#ff816e" },
-        { id:"music",     label:"♪",     x:bx, y:startY+(bh+gap)*3,     w:bw, h:bh, color:"#99b8c3" },
-      ];
+      if (isMobileLandscape) {
+        // Vertical stack on right edge — large, easy to tap
+        const bw = Math.min(72, Math.max(54, w * 0.11));
+        const bh = Math.min(40, Math.max(30, h * 0.13));
+        const gap = Math.max(5, h * 0.02);
+        const bx = w - bw - 8;
+        // Center the stack vertically
+        const totalH = bh * 4 + gap * 3;
+        const startY = (h - totalH) / 2;
+        return [
+          { id:"gps",       label:"GPS",       shape:"pill", x:bx, y:startY,                  w:bw, h:bh, color:"#7af0bf" },
+          { id:"toll",      label:"TOLL",      shape:"pill", x:bx, y:startY+(bh+gap),        w:bw, h:bh, color:"#ffd36e" },
+          { id:"surrender", label:"SURR",      shape:"pill", x:bx, y:startY+(bh+gap)*2,     w:bw, h:bh, color:"#ff816e" },
+          { id:"music",     label:"♪",         shape:"pill", x:bx, y:startY+(bh+gap)*3,     w:bw, h:bh, color:"#99b8c3" },
+        ];
+      } else {
+        // Original stacked layout for non-mobile-landscape
+        const bw = Math.min(64, Math.max(48, w * 0.12));
+        const bh = Math.min(38, Math.max(28, bw * 0.6));
+        const gap = 6;
+        const bx = w - bw - 10;
+        const startY = h * 0.22;
+        return [
+          { id:"gps",       label:"GPS",   shape:"rect", x:bx, y:startY,                  w:bw, h:bh, color:"#7af0bf" },
+          { id:"toll",      label:"TOLL",  shape:"rect", x:bx, y:startY+(bh+gap),        w:bw, h:bh, color:"#ffd36e" },
+          { id:"surrender", label:"SURR",  shape:"rect", x:bx, y:startY+(bh+gap)*2,     w:bw, h:bh, color:"#ff816e" },
+          { id:"music",     label:"♪",     shape:"rect", x:bx, y:startY+(bh+gap)*3,     w:bw, h:bh, color:"#99b8c3" },
+        ];
+      }
     })(),
   };
+}
+
+function hitTestButton(btn, cx, cy) {
+  if (btn.shape === "circle") {
+    return Math.hypot(cx - btn.cx, cy - btn.cy) <= btn.r * 1.3;
+  }
+  // rect or pill — both use x/y/w/h bounding box with generous padding
+  const pad = 6;
+  return cx >= btn.x - pad && cx <= btn.x + btn.w + pad && cy >= btn.y - pad && cy <= btn.y + btn.h + pad;
 }
 
 canvas.addEventListener("touchstart", onTouchStart, {passive:false});
@@ -116,8 +203,9 @@ function onTouchStart(e) {
     // Check buttons first
     let hitBtn = false;
     for (const btn of lay.buttons) {
-      if (cx >= btn.x && cx <= btn.x + btn.w && cy >= btn.y && cy <= btn.y + btn.h) {
+      if (hitTestButton(btn, cx, cy)) {
         touchState.activeBtn = btn.id;
+        touchState.activeBtnTouchId = t.identifier;
         hitBtn = true;
         if (btn.id === "gps") toggleGps();
         else if (btn.id === "toll") tryPayToll();
@@ -131,19 +219,14 @@ function onTouchStart(e) {
     // Check overlay tap
     if (state.overlayVisible) { startMission(); continue; }
 
-    // Joystick zone: anywhere on left 60%
+    // Floating joystick: anywhere on left 60% — origin snaps to touch point
     if (cx < lay.w * 0.6 && !state.overlayVisible) {
       touchState.joyId = t.identifier;
-      const dx = cx - lay.joyCX, dy = cy - lay.joyCY;
-      const dist = Math.hypot(dx, dy);
-      const maxR = lay.joyR;
-      if (dist > maxR) {
-        touchState.joyThumbX = (dx / dist);
-        touchState.joyThumbY = (dy / dist);
-      } else {
-        touchState.joyThumbX = dx / maxR;
-        touchState.joyThumbY = dy / maxR;
-      }
+      touchState.joyOriginX = cx;
+      touchState.joyOriginY = cy;
+      touchState.joyThumbX = 0;
+      touchState.joyThumbY = 0;
+      touchState.joyVisible = true;
     }
   }
 }
@@ -159,7 +242,9 @@ function onTouchMove(e) {
     if (t.identifier !== touchState.joyId) continue;
     const cx = (t.clientX - rect.left) * (canvas.width / rect.width) / dpr;
     const cy = (t.clientY - rect.top) * (canvas.height / rect.height) / dpr;
-    const dx = cx - lay.joyCX, dy = cy - lay.joyCY;
+    // Offset from where the thumb first touched down
+    const dx = cx - touchState.joyOriginX;
+    const dy = cy - touchState.joyOriginY;
     const dist = Math.hypot(dx, dy);
     const maxR = lay.joyR;
     if (dist > maxR) {
@@ -179,9 +264,13 @@ function onTouchEnd(e) {
       touchState.joyId = null;
       touchState.joyThumbX = 0;
       touchState.joyThumbY = 0;
+      touchState.joyVisible = false;
+    }
+    if (t.identifier === touchState.activeBtnTouchId) {
+      touchState.activeBtn = null;
+      touchState.activeBtnTouchId = null;
     }
   }
-  touchState.activeBtn = null;
 }
 
 function drawTouchOverlay() {
@@ -189,49 +278,170 @@ function drawTouchOverlay() {
   const dpr = Math.max(1, window.devicePixelRatio || 1);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const lay = getTouchLayout();
+  const isActive = touchState.joyVisible;
 
-  // ── Joystick ──
+  // ── JOYSTICK — always visible ──
+  // When idle: show at default position. When active: show at floating origin.
+  const joyCX = isActive ? touchState.joyOriginX : lay.joyCX;
+  const joyCY = isActive ? touchState.joyOriginY : lay.joyCY;
+  const joyAlpha = isActive ? 1.0 : 0.55; // visible even when idle
+
   ctx.save();
+
+  // Outer glow
+  ctx.globalAlpha = joyAlpha * 0.15;
+  const joyGlow = ctx.createRadialGradient(joyCX, joyCY, lay.joyR * 0.4, joyCX, joyCY, lay.joyR * 1.35);
+  joyGlow.addColorStop(0, "rgba(116, 216, 255, 0.25)");
+  joyGlow.addColorStop(1, "rgba(116, 216, 255, 0)");
+  ctx.fillStyle = joyGlow;
+  ctx.beginPath(); ctx.arc(joyCX, joyCY, lay.joyR * 1.35, 0, Math.PI * 2); ctx.fill();
+
+  // Base circle fill
+  ctx.globalAlpha = joyAlpha * 0.35;
+  ctx.fillStyle = "rgba(6, 18, 26, 0.92)";
+  ctx.beginPath(); ctx.arc(joyCX, joyCY, lay.joyR, 0, Math.PI * 2); ctx.fill();
+
   // Outer ring
-  ctx.globalAlpha = 0.18;
-  ctx.fillStyle = "#0a2030";
-  ctx.beginPath(); ctx.arc(lay.joyCX, lay.joyCY, lay.joyR, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 0.35;
+  ctx.globalAlpha = joyAlpha * 0.6;
   ctx.strokeStyle = "#74d8ff";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.arc(lay.joyCX, lay.joyCY, lay.joyR, 0, Math.PI * 2); ctx.stroke();
-  // Cross-hair
-  ctx.globalAlpha = 0.12;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(joyCX, joyCY, lay.joyR, 0, Math.PI * 2); ctx.stroke();
+
+  // Cardinal direction ticks
+  ctx.globalAlpha = joyAlpha * 0.35;
   ctx.strokeStyle = "#74d8ff";
+  ctx.lineWidth = 1.5;
+  const tickLen = lay.joyR * 0.18;
+  for (let i = 0; i < 4; i++) {
+    const a = (Math.PI / 2) * i;
+    const inner = lay.joyR * 0.7;
+    const outer = inner + tickLen;
+    ctx.beginPath();
+    ctx.moveTo(joyCX + Math.cos(a) * inner, joyCY + Math.sin(a) * inner);
+    ctx.lineTo(joyCX + Math.cos(a) * outer, joyCY + Math.sin(a) * outer);
+    ctx.stroke();
+  }
+
+  // Crosshair lines (subtle)
+  ctx.globalAlpha = joyAlpha * 0.12;
   ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(lay.joyCX - lay.joyR * 0.6, lay.joyCY); ctx.lineTo(lay.joyCX + lay.joyR * 0.6, lay.joyCY); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(lay.joyCX, lay.joyCY - lay.joyR * 0.6); ctx.lineTo(lay.joyCX, lay.joyCY + lay.joyR * 0.6); ctx.stroke();
-  // Thumb
-  const thumbX = lay.joyCX + touchState.joyThumbX * lay.joyR;
-  const thumbY = lay.joyCY + touchState.joyThumbY * lay.joyR;
-  ctx.globalAlpha = touchState.joyId !== null ? 0.6 : 0.25;
-  ctx.fillStyle = "#74d8ff";
+  ctx.beginPath();
+  ctx.moveTo(joyCX - lay.joyR * 0.55, joyCY); ctx.lineTo(joyCX + lay.joyR * 0.55, joyCY);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(joyCX, joyCY - lay.joyR * 0.55); ctx.lineTo(joyCX, joyCY + lay.joyR * 0.55);
+  ctx.stroke();
+
+  // Thumb stick
+  const thumbX = joyCX + touchState.joyThumbX * lay.joyR;
+  const thumbY = joyCY + touchState.joyThumbY * lay.joyR;
+
+  // Thumb shadow
+  ctx.globalAlpha = joyAlpha * 0.25;
+  ctx.fillStyle = "#000";
+  ctx.beginPath(); ctx.arc(thumbX + 1, thumbY + 2, lay.joyThumbR, 0, Math.PI * 2); ctx.fill();
+
+  // Thumb body
+  ctx.globalAlpha = joyAlpha * (isActive ? 0.85 : 0.5);
+  const thumbGrad = ctx.createRadialGradient(thumbX - lay.joyThumbR * 0.3, thumbY - lay.joyThumbR * 0.3, 0, thumbX, thumbY, lay.joyThumbR);
+  thumbGrad.addColorStop(0, isActive ? "#b8f0ff" : "#8ad4ee");
+  thumbGrad.addColorStop(1, isActive ? "#5cc4e8" : "#4a9ab8");
+  ctx.fillStyle = thumbGrad;
   ctx.beginPath(); ctx.arc(thumbX, thumbY, lay.joyThumbR, 0, Math.PI * 2); ctx.fill();
+
+  // Thumb ring
+  ctx.globalAlpha = joyAlpha * 0.4;
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(thumbX, thumbY, lay.joyThumbR, 0, Math.PI * 2); ctx.stroke();
+
+  // Thumb inner highlight
+  ctx.globalAlpha = joyAlpha * 0.35;
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.arc(thumbX - lay.joyThumbR * 0.22, thumbY - lay.joyThumbR * 0.25, lay.joyThumbR * 0.3, 0, Math.PI * 2); ctx.fill();
+
   ctx.restore();
 
-  // ── Action buttons ──
+  // ── ACTION BUTTONS — right side ──
   for (const btn of lay.buttons) {
-    ctx.save();
     const pressed = touchState.activeBtn === btn.id;
-    ctx.globalAlpha = pressed ? 0.65 : 0.35;
-    ctx.fillStyle = "rgba(8, 20, 28, 0.85)";
-    roundRect(ctx, btn.x, btn.y, btn.w, btn.h, 8);
-    ctx.fill();
-    ctx.strokeStyle = btn.color;
-    ctx.lineWidth = pressed ? 2.5 : 1.5;
-    roundRect(ctx, btn.x, btn.y, btn.w, btn.h, 8);
-    ctx.stroke();
-    ctx.globalAlpha = pressed ? 0.9 : 0.7;
-    ctx.fillStyle = btn.color;
-    ctx.font = `bold ${Math.max(11, btn.h * 0.38)}px "Avenir Next",sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(btn.label, btn.x + btn.w / 2, btn.y + btn.h / 2);
+    ctx.save();
+
+    if (btn.shape === "pill") {
+      const r = btn.h / 2; // pill corner radius
+
+      // Button background
+      ctx.globalAlpha = pressed ? 0.75 : 0.5;
+      ctx.fillStyle = "rgba(6, 18, 26, 0.92)";
+      roundRect(ctx, btn.x, btn.y, btn.w, btn.h, r);
+      ctx.fill();
+
+      // Colored left accent bar
+      ctx.globalAlpha = pressed ? 0.9 : 0.65;
+      ctx.fillStyle = btn.color;
+      roundRect(ctx, btn.x, btn.y, 4, btn.h, 2);
+      ctx.fill();
+
+      // Border
+      ctx.globalAlpha = pressed ? 0.85 : 0.5;
+      ctx.strokeStyle = btn.color;
+      ctx.lineWidth = pressed ? 2 : 1.2;
+      roundRect(ctx, btn.x, btn.y, btn.w, btn.h, r);
+      ctx.stroke();
+
+      // Inner glow when pressed
+      if (pressed) {
+        ctx.globalAlpha = 0.15;
+        ctx.fillStyle = btn.color;
+        roundRect(ctx, btn.x, btn.y, btn.w, btn.h, r);
+        ctx.fill();
+      }
+
+      // Label text
+      ctx.globalAlpha = pressed ? 1.0 : 0.85;
+      ctx.fillStyle = btn.color;
+      ctx.font = `bold ${Math.max(11, btn.h * 0.42)}px "Avenir Next","Segoe UI",sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(btn.label, btn.x + btn.w / 2, btn.y + btn.h / 2 + 0.5);
+
+    } else if (btn.shape === "circle") {
+      const r = btn.r;
+      ctx.globalAlpha = 0.15;
+      ctx.fillStyle = "#000";
+      ctx.beginPath(); ctx.arc(btn.cx + 1, btn.cy + 2, r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = pressed ? 0.6 : 0.28;
+      ctx.fillStyle = "rgba(14, 32, 42, 0.95)";
+      ctx.beginPath(); ctx.arc(btn.cx, btn.cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = pressed ? 0.8 : 0.45;
+      ctx.strokeStyle = btn.color;
+      ctx.lineWidth = pressed ? 2.5 : 1.5;
+      ctx.beginPath(); ctx.arc(btn.cx, btn.cy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = pressed ? 0.95 : 0.75;
+      ctx.fillStyle = btn.color;
+      ctx.font = `bold ${Math.max(9, r * 0.52)}px "Avenir Next",sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(btn.label, btn.cx, btn.cy + 0.5);
+
+    } else {
+      // rect fallback
+      ctx.globalAlpha = pressed ? 0.65 : 0.35;
+      ctx.fillStyle = "rgba(8, 20, 28, 0.85)";
+      roundRect(ctx, btn.x, btn.y, btn.w, btn.h, 8);
+      ctx.fill();
+      ctx.strokeStyle = btn.color;
+      ctx.lineWidth = pressed ? 2.5 : 1.5;
+      roundRect(ctx, btn.x, btn.y, btn.w, btn.h, 8);
+      ctx.stroke();
+      ctx.globalAlpha = pressed ? 0.9 : 0.7;
+      ctx.fillStyle = btn.color;
+      ctx.font = `bold ${Math.max(11, btn.h * 0.38)}px "Avenir Next",sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(btn.label, btn.x + btn.w / 2, btn.y + btn.h / 2);
+    }
+
     ctx.restore();
   }
 }
@@ -327,14 +537,12 @@ function trySurrender(){
   if(!state.active||state.phase==="loading") return;
   playSfx("surrender");
   state.player.cargo=0;
-  state.credits=Math.max(0,state.credits-300000); // $300K penalty
+  state.credits=Math.max(0,state.credits-300000);
   state.phase="loading";
   state.loadProgress=0;
   state.surrenderCount++;
-  // Clear projectiles and reset enemy alerts
   state.projectiles=[];
   for(const e of state.enemies){e.alert=0;e.nextFireAt=state.time+5;}
-  // Teleport back toward start
   const spawn=routeOffset(0.02,0);
   state.player.x=spawn.x;state.player.y=spawn.y;state.player.angle=spawn.angle;
   state.player.speed=0;state.player.routeProgress=0.02;
@@ -360,7 +568,7 @@ function getInput(){
 function toggleGps(){
   if(state.gpsCooldown>0||!state.active)return;
   state.gpsOn=!state.gpsOn;state.gpsCooldown=0.45;playSfx("gps");
-  if(!state.gpsOn)for(const e of state.enemies)if(e.weapon==="shell")e.alert*=0.6; // only patrol boats lose alert
+  if(!state.gpsOn)for(const e of state.enemies)if(e.weapon==="shell")e.alert*=0.6;
   registerMessage(state,state.gpsOn?"GPS Online":"GPS Silent",
     state.gpsOn?"Navigation back — full speed restored.":"Stealth mode: slower speed, reduced earnings. Missiles still track you.");
 }
@@ -392,7 +600,6 @@ function update(dt){
 
 function updatePlayer(dt){
   const input=getInput();const p=state.player;
-  // ── GPS OFF: player is SLOWER ──
   const maxSpd = state.gpsOn ? 128 : 78;
   const thrustMul = state.gpsOn ? 58 : 38;
 
@@ -458,7 +665,6 @@ function updateCaches(){
     if(c.collected)continue;
     if(Math.hypot(c.x-state.player.x,c.y-state.player.y)<c.radius+18){
       c.collected=true;
-      // ── GPS OFF: earn only 40% of cache value ──
       const reward = state.gpsOn ? c.reward : Math.round(c.reward * 0.4);
       state.credits+=reward;state.score+=Math.round(reward/1000);playSfx("pickup");
       registerMessage(state,"Trade Cache",`Recovered ${formatCredits(reward)} in credits.${state.gpsOn?"":""}`);
@@ -467,7 +673,7 @@ function updateCaches(){
 }
 
 // ═══════════════════════════════════════════
-//  ENEMY AI — GPS REBALANCE
+//  ENEMY AI
 // ═══════════════════════════════════════════
 function updateEnemies(dt){
   const p=state.player;
@@ -479,10 +685,6 @@ function updateEnemies(dt){
     const dist=Math.hypot(e.x-p.x,e.y-p.y);
     const isMissile = e.weapon === "missile";
 
-    // ── GPS OFF DETECTION BALANCE ──
-    // Missiles/frigates: INCREASED detection (radar/heat-seeking)
-    // Patrol boats: moderately reduced detection
-    // Static guns: slightly reduced
     let sig, spdFactor, fireCtrl, alertThresh;
     if (state.gpsOn) {
       sig = 1.18;
@@ -491,19 +693,16 @@ function updateEnemies(dt){
       alertThresh = 0.38;
     } else {
       if (isMissile) {
-        // Missiles STILL DETECT YOU — even better with radar
         sig = 1.35;
         spdFactor = 0.9 + Math.abs(p.speed) / 70;
         fireCtrl = 0.95;
         alertThresh = 0.32;
       } else if (!e.mobile) {
-        // Static guns: moderate reduction
         sig = 0.65;
         spdFactor = 0.6 + Math.abs(p.speed) / 120;
         fireCtrl = 0.7;
         alertThresh = 0.55;
       } else {
-        // Patrol boats: some reduction but not invisible
         sig = 0.7;
         spdFactor = 0.65 + Math.abs(p.speed) / 100;
         fireCtrl = 0.72;
@@ -517,7 +716,6 @@ function updateEnemies(dt){
 
     if(hostile&&!ceasefire&&dist<e.detectRange*sig*spdFactor){
       const prev=e.alert;
-      // ── Alert gain: missiles stay aggressive even with GPS off ──
       const alertGain = isMissile ? (state.gpsOn ? 1.2 : 1.0) : (state.gpsOn ? 1.2 : 0.6);
       e.alert=Math.min(1.5,e.alert+dt*alertGain);
       if(prev<0.4&&e.alert>=0.4&&state.time>e.lastAlertMessageAt+5){e.lastAlertMessageAt=state.time;playSfx("alert");registerMessage(state,"Detected",`${e.label} has spotted your tanker!`);}
@@ -530,7 +728,6 @@ function updateEnemies(dt){
       const tp=e.alert>0.4&&hostile&&!ceasefire?{x:p.x+p.vx*0.7,y:p.y+p.vy*0.7}:getEnemyWaypoint(e);
       const ta=Math.atan2(tp.y-e.y,tp.x-e.x);
       e.angle=turnToward(e.angle,ta,dt*(e.alert>0.4?1.8:1.05));
-      // ── GPS OFF: enemies patrol FASTER (active search) ──
       const spdBoost = state.gpsOn ? 1.0 : 1.35;
       const ds=e.alert>0.4&&hostile&&!ceasefire?e.maxSpeed*spdBoost:e.maxSpeed*0.56*spdBoost;
       e.speed+=(ds-e.speed)*Math.min(1,dt*1.2);
@@ -571,7 +768,6 @@ function handleNearMiss(pr){
   if(state.time<state.lastNearMissAt+2.8)return;
   const d=Math.hypot(pr.x-state.player.x,pr.y-state.player.y);
   if(d<90){state.lastNearMissAt=state.time;
-    // ── GPS OFF: reduced near-miss earnings ──
     const reward = state.gpsOn ? 50000 : 20000;
     state.credits+=reward;state.score+=12;playSfx("nearmiss");
     registerMessage(state,"Near Miss",`Evasive work earned ${formatCredits(reward)}.`);

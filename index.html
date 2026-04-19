@@ -19,9 +19,59 @@
 </head>
 
 <body>
+  <!-- Portrait rotation prompt (mobile only) -->
+  <div id="rotatePrompt" class="rotate-prompt">
+    <div class="rotate-prompt-inner">
+      <div class="rotate-icon">
+        <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="22" y="8" width="36" height="64" rx="6" stroke="currentColor" stroke-width="3" fill="none">
+            <animateTransform attributeName="transform" type="rotate" from="0 40 40" to="90 40 40" dur="1.2s"
+              repeatCount="indefinite" />
+          </rect>
+          <path d="M58 54 Q66 40 58 26" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-linecap="round">
+            <animateTransform attributeName="transform" type="rotate" from="0 40 40" to="90 40 40" dur="1.2s"
+              repeatCount="indefinite" />
+          </path>
+          <polygon points="56,24 62,26 58,30" fill="var(--accent)">
+            <animateTransform attributeName="transform" type="rotate" from="0 40 40" to="90 40 40" dur="1.2s"
+              repeatCount="indefinite" />
+          </polygon>
+        </svg>
+      </div>
+      <h2>Rotate Your Device</h2>
+      <p>This game plays best in landscape mode.</p>
+    </div>
+  </div>
+
+  <!-- One-time mobile instruction modal -->
+  <div id="mobileInstructions" class="mobile-instructions-overlay">
+    <div class="mobile-instructions-card">
+      <h2>Hormuz Blockade Run</h2>
+      <p>Captain a heavy oil tanker from Kharg Island through the Strait of Hormuz.</p>
+      <div class="mobile-instructions-grid">
+        <div class="mi-item">
+          <span class="mi-icon">🕹️</span>
+          <span>Left joystick to steer &amp; throttle</span>
+        </div>
+        <div class="mi-item">
+          <span class="mi-icon">📡</span>
+          <span>GPS off slows you — missiles still track</span>
+        </div>
+        <div class="mi-item">
+          <span class="mi-icon">💰</span>
+          <span>Tolls cost $1.5M–$2.5M — you can afford 2 of 3</span>
+        </div>
+        <div class="mi-item">
+          <span class="mi-icon">🏳️</span>
+          <span>Surrender to jettison cargo &amp; retry</span>
+        </div>
+      </div>
+      <button id="dismissInstructions" class="primary-button">Got It — Let's Go</button>
+    </div>
+  </div>
+
   <div class="page-shell">
     <aside class="briefing-panel">
-      <!-- <div class="brand-tag">Responsive Browser Mission</div> -->
       <h1>Hormuz Blockade Run</h1>
       <p class="deck">
         Captain a heavy oil tanker from Kharg Island through the Strait of
