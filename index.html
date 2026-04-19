@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
   <title>Hormuz Blockade Run</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -11,38 +11,36 @@
 <body>
   <div class="page-shell">
     <aside class="briefing-panel">
-      <div class="brand-tag">Responsive Browser Mission</div>
+      <!-- <div class="brand-tag">Responsive Browser Mission</div> -->
       <h1>Hormuz Blockade Run</h1>
       <p class="deck">
         Captain a heavy oil tanker from Kharg Island through the Strait of
         Hormuz. Outmaneuver three rival blockade forces and deliver your
         crude to Ningbo Port, China.
       </p>
-
       <section class="info-card">
         <h2>Mission Flow</h2>
         <ul>
           <li>Dock at Kharg Island to load oil and collect charter credits.</li>
-          <li>Reach the Strait of Hormuz entry beacon to begin the blockade run.</li>
-          <li>Evade patrol boats, coastal guns, and missile frigates.</li>
-          <li>Use toll payments for temporary safe passage when you can afford it.</li>
-          <li>Disable GPS to reduce detection, but lose long-range visibility.</li>
+          <li>Reach the Strait of Hormuz entry to begin the blockade run.</li>
+          <li>GPS off slows you down and missiles still track you — use it tactically, not as a crutch.</li>
+          <li>Tolls cost $1.5M–$2.5M — you can only afford 2 of 3. Choose wisely.</li>
+          <li>Surrender to jettison cargo and return to port if overwhelmed.</li>
         </ul>
       </section>
-
       <section class="info-card">
         <h2>Controls</h2>
         <div class="controls-copy">
-          <span><strong>Steer</strong> <code>A / D</code> or arrow keys</span>
-          <span><strong>Throttle</strong> <code>W / S</code> or arrow keys</span>
+          <span><strong>Mobile</strong> Joystick on left, action buttons on right of game area</span>
+          <span><strong>Steer</strong> <code>A / D</code> or arrows</span>
+          <span><strong>Throttle</strong> <code>W / S</code> or arrows</span>
           <span><strong>Brake</strong> <code>Space</code></span>
-          <span><strong>GPS</strong> <code>G</code></span>
+          <span><strong>GPS</strong> <code>G</code> — slows you, missiles still track</span>
           <span><strong>Pay Toll</strong> <code>T</code></span>
+          <span><strong>Surrender</strong> <code>X</code> — jettison cargo, return to port</span>
           <span><strong>Music</strong> <code>M</code></span>
-          <span><strong>Restart</strong> <code>R</code></span>
         </div>
       </section>
-
       <section class="info-card">
         <h2>Event Feed</h2>
         <div id="eventFeed" class="event-feed"></div>
@@ -55,66 +53,44 @@
           <span class="label">Objective</span>
           <strong id="objectiveText">Load crude at Kharg Island.</strong>
         </div>
-        <div class="status-card compact">
-          <span class="label">Hull</span>
-          <strong id="hullText">100%</strong>
-        </div>
-        <div class="status-card compact">
-          <span class="label">Cargo</span>
-          <strong id="cargoText">0%</strong>
-        </div>
-        <div class="status-card compact">
-          <span class="label">Credits</span>
-          <strong id="creditsText">80</strong>
-        </div>
-        <div class="status-card compact">
-          <span class="label">Threat</span>
-          <strong id="threatText">Low</strong>
-        </div>
-        <div class="status-card compact">
-          <span class="label">GPS</span>
-          <strong id="gpsText">Online</strong>
-        </div>
-        <div class="status-card compact">
-          <span class="label">Music</span>
-          <strong id="musicText">On</strong>
-        </div>
+        <div class="status-card compact"><span class="label">Hull</span><strong id="hullText">100%</strong></div>
+        <div class="status-card compact"><span class="label">Cargo</span><strong id="cargoText">0%</strong></div>
+        <div class="status-card compact"><span class="label">Credits</span><strong id="creditsText">$0.5M</strong></div>
+        <div class="status-card compact"><span class="label">Threat</span><strong id="threatText">Low</strong></div>
+        <div class="status-card compact"><span class="label">GPS</span><strong id="gpsText">Online</strong></div>
+        <div class="status-card compact"><span class="label">Music</span><strong id="musicText">On</strong></div>
       </header>
 
       <section class="canvas-shell">
         <canvas id="gameCanvas" aria-label="Hormuz Blockade game canvas"></canvas>
-
         <div id="overlay" class="overlay visible">
           <div class="overlay-card">
             <p class="overlay-kicker">Convoy Brief</p>
             <h2 id="overlayTitle">Break the Blockade</h2>
             <p id="overlayBody">
-              Dock at Kharg Island, build enough charter credits for
-              tactical tolls, and slip through the Strait of Hormuz to deliver crude to Ningbo Port.
+              Dock at Kharg Island, build charter credits,
+              and slip through the Strait of Hormuz. GPS off slows you and missiles still track —
+              use stealth tactically. You can only afford 2 of 3 blockade tolls.
             </p>
             <button id="overlayButton" class="primary-button">Launch Mission</button>
           </div>
         </div>
-
         <div class="canvas-badge top-left" id="phaseBadge">Phase 1 / 4</div>
         <div class="canvas-badge top-right" id="passageBadge">No active passage deal</div>
-        <div class="canvas-badge bottom-left" id="hintBadge">
-          Tip: GPS off lowers enemy detection, but your visibility shrinks.
-        </div>
+        <div class="canvas-badge bottom-left" id="hintBadge">Joystick left, buttons right.</div>
       </section>
 
-      <section class="control-pad" aria-label="Touch controls">
+      <section class="control-pad" aria-label="Controls">
         <button class="control-button steer" data-hold="left">Left</button>
         <button class="control-button thrust" data-hold="forward">Ahead</button>
         <button class="control-button steer" data-hold="right">Right</button>
         <button class="control-button reverse" data-hold="reverse">Astern</button>
-        <button class="control-button action" data-action="gps">Toggle GPS</button>
-        <button class="control-button action" data-action="toll">Pay Toll</button>
-        <button class="control-button action" data-action="music">Music</button>
+        <button class="control-button action" data-action="gps">GPS</button>
+        <button class="control-button action" data-action="toll">Toll</button>
+        <button class="control-button action" data-action="surrender">Surrender</button>
       </section>
     </main>
   </div>
-
   <script src="game.js"></script>
 </body>
 
